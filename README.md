@@ -6,15 +6,15 @@ CNRS//FLUX agrège les actualités d'une vingtaine d'organismes de recherche et 
 médias scientifiques — CNRS Le Journal, Inserm, CEA, CERN, ESA, IRD, IPGP,
 Gustave Roussy, Météo-France, Observatoire de Paris, Université Paris-Saclay,
 The Conversation, Reporterre, Vert, Bon Pote, Splann!, AFIS, Sciences Humaines…
-Les articles sont collectés automatiquement, indexés dans Deno KV, et se
+Les articles sont collectés automatiquement, stockés dans SQLite, et se
 cherchent et se filtrent par organisme, région ou thème.
 
 En ligne sur **[flux.simoncourtois.com](https://flux.simoncourtois.com/)**.
 
-Construit entièrement sur l'écosystème Deno : Deno 2,
-[Fresh 2](https://fresh.deno.dev) (rendu serveur et îlots),
-[Hono](https://hono.dev) (API), Deno KV (stockage), `Deno.cron()` (collecte
-planifiée), paquets JSR.
+Construit sur [Bun](https://bun.sh) 1.5 : [Hono](https://hono.dev) (routes,
+API et rendu serveur avec `hono/jsx`), `bun:sqlite` en mode WAL (stockage),
+`Bun.cron` (collecte planifiée) et [fast-xml-parser](https://github.com/NaturalIntelligence/fast-xml-parser)
+(lecture des flux RSS et Atom). Deux dépendances, pas de bundler.
 
 ## Sommaire
 
@@ -31,42 +31,48 @@ planifiée), paquets JSR.
 
 ## Démarrage
 
-Prérequis : [Deno](https://deno.com) 2.x.
+Prérequis : [Bun](https://bun.sh) 1.5 ou plus (`bun --version`).
 
 ```sh
 git clone https://github.com/Simon256px/CNRS-flux.git
 cd CNRS-flux
-deno task dev            # http://localhost:8000, collecte initiale au démarrage
+bun install
+bun run dev              # http://localhost:8010, collecte initiale au démarrage
 ```
 
-| Commande            | Rôle                                          |
-| ------------------- | --------------------------------------------- |
-| `deno task dev`     | serveur de développement avec rechargement    |
-| `deno task collect` | lance une collecte unique, puis s'arrête      |
-| `deno task build`   | build de production dans `_fresh/`            |
-| `deno task start`   | sert le build de production                   |
-| `deno task check`   | `deno fmt --check`, `deno lint`, `deno check` |
+| Commande          | Rôle                                                              |
+| ----------------- | ----------------------------------------------------------------- |
+| `bun install`     | installe les dépendances (`hono`, `fast-xml-parser`)              |
+| `bun run dev`     | serveur de développement avec rechargement (`bun --watch`)        |
+| `bun run server.ts` | lance le serveur (équivalent de `bun run start`)                |
+| `bun run collect` | lance une collecte unique, puis s'arrête                          |
 
-Aucune configuration n'est nécessaire : la base Deno KV est créée au premier
-lancement.
+Aucune configuration n'est nécessaire : la base SQLite est créée au premier
+lancement, dans `./data/flux.sqlite`.
 
-| Variable        | Rôle                                                               |
-| --------------- | ------------------------------------------------------------------ |
-| `KV_PATH`       | emplacement de la base Deno KV (par défaut, celui choisi par Deno) |
-| `COLLECT_TOKEN` | active `POST /api/collect` ; sans lui, l'endpoint reste fermé      |
+| Variable        | Rôle                                                                      |
+| --------------- | ------------------------------------------------------------------------- |
+| `DB_PATH`       | emplacement de la base SQLite (`./data/flux.sqlite` par défaut)           |
+| `HOST`          | adresse d'écoute (`127.0.0.1` par défaut)                                 |
+| `PORT`          | port d'écoute (`8010` par défaut)                                         |
+| `COLLECT_TOKEN` | active `POST /api/collect` ; sans lui, l'endpoint reste fermé             |
+| `DISABLE_CRON`  | à `1`, désactive la collecte planifiée (utile pour travailler sur l'interface) |
 
 ## Fonctionnement
 
-1. `Deno.cron` déclenche la collecte toutes les 30 minutes, ainsi qu'au
-   démarrage si les données ont plus de 30 minutes. Les flux sont téléchargés
-   avec une concurrence bornée et un GET conditionnel (`ETag` /
+1. `Bun.cron` déclenche la collecte toutes les 30 minutes (`*/30 * * * *`),
+   ainsi qu'au démarrage si les données ont plus de 30 minutes. Les flux sont
+   téléchargés avec une concurrence bornée et un GET conditionnel (`ETag` /
    `Last-Modified`).
-2. Chaque article est parsé (RSS 2.0 ou Atom), nettoyé du HTML, rattaché à ses
-   thèmes, et enrichi d'une image Open Graph si le flux n'en fournit pas.
-3. L'insertion est atomique et dédupliquée : la clé est un hash SHA-256 du
-   `guid` ou du lien, et un article déjà connu est ignoré.
-4. Les clés `["articles_by_date", invTs, id]` donnent un parcours
-   antéchronologique naturel ; l'API filtre et pagine par-dessus.
+2. Chaque article est parsé (RSS 2.0 ou Atom, avec `fast-xml-parser`), nettoyé du
+   HTML, rattaché à ses thèmes, et enrichi d'une image Open Graph si le flux n'en
+   fournit pas.
+3. L'insertion est dédupliquée : la clé primaire est un hash SHA-256 du `guid` ou
+   du lien, et un article déjà connu est ignoré (`INSERT OR IGNORE`).
+4. Les index SQLite sur la date de publication, la source et l'organisme donnent
+   un parcours antéchronologique ; l'API filtre et pagine par-dessus.
+5. Les pages sont rendues côté serveur avec `hono/jsx` ; un peu de JavaScript
+   natif (`static/js/`) gère l'explorateur, la recherche et les animations.
 
 ## API
 
@@ -111,23 +117,20 @@ collecteur, API et interface prennent une nouvelle entrée en compte d'eux-même
 ## Structure
 
 ```
+server.ts          serveur Hono : pages, API `/api`, fichiers statiques, `Bun.cron`
 collector/
   sources.ts       registre des organismes, flux, régions et thèmes
   parser.ts        parsing RSS 2.0 / Atom
   rss.ts           téléchargement conditionnel, normalisation, og:image, déduplication
-  cron.ts          Deno.cron et collecte initiale
+  cron.ts          planification `Bun.cron` et collecte initiale
 lib/
-  kv.ts            couche Deno KV (index antéchronologique, déduplication)
+  db.ts            couche `bun:sqlite` (WAL, index, déduplication)
   feed.ts          lecture filtrée et paginée, facettes, cache
   search.ts        recherche plein texte, accents ignorés
-routes/
-  index.tsx        accueil et explorateur d'actualités
-  sources.tsx      tableau de bord des flux
-  api/[...path].ts API Hono montée sous /api
-islands/           explorateur interactif
-components/        habillage du site, carte article
-static/            CSS, polices auto-hébergées
-deploy/            service et timer systemd de déploiement automatique
+ui/                pages et composants `hono/jsx` (accueil, sources, carte article)
+static/            CSS, JavaScript natif, polices auto-hébergées
+scripts/           migration ponctuelle de l'ancienne base vers SQLite (déjà exécutée)
+.github/workflows/ déploiement automatique (`deploy.yml`)
 ```
 
 ## Design
@@ -139,11 +142,16 @@ dépendance front externe.
 
 ## Déploiement
 
-Le site tourne sur un serveur Fedora comme service systemd. Le timer
-`deploy/cnrs-flux-autodeploy.timer` vérifie toutes les 2 minutes si un commit
-est arrivé sur `main` ; si oui, le script `deploy/cnrs-flux-autodeploy` tire le
-code, construit, puis redémarre le service. Si le build échoue, l'ancienne
-version continue de tourner.
+Le site tourne sur un serveur Fedora comme service systemd (`cnrs-flux`), derrière
+nginx. À chaque push sur `main`, le workflow GitHub Actions
+[`deploy.yml`](.github/workflows/deploy.yml) se connecte en SSH au serveur et
+lance son script de déploiement : `git pull --ff-only`, `bun install
+--frozen-lockfile`, puis redémarrage du service. La base SQLite vit hors du
+dépôt et persiste d'un déploiement à l'autre.
+
+Le workflow peut aussi être relancé à la main depuis l'onglet Actions
+(`workflow_dispatch`). Ses accès SSH sont des secrets du dépôt (`VPS_SSH_KEY`,
+`VPS_HOST`, `VPS_USER`).
 
 ## Contribuer
 
@@ -160,3 +168,4 @@ pouvez me soutenir sur [ko-fi.com/simon256px](https://ko-fi.com/simon256px).
 Code distribué sous [licence MIT](LICENSE). Les articles agrégés restent la
 propriété de leurs éditeurs : le site n'en affiche que le titre, le résumé
 publié dans le flux, l'image d'aperçu et un lien vers l'original.
+

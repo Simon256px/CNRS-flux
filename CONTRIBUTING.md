@@ -28,16 +28,17 @@ bonne contribution.
 
 ## Mettre en place l'environnement
 
-Prérequis : [Deno](https://deno.com) 2.x.
+Prérequis : [Bun](https://bun.sh) 1.5 ou plus.
 
 ```sh
 git clone https://github.com/Simon256px/CNRS-flux.git
 cd CNRS-flux
-deno task dev
+bun install
+bun run dev
 ```
 
-Le site est sur http://localhost:8000. La collecte initiale se lance au
-démarrage ; la base Deno KV locale peut être supprimée sans risque.
+Le site est sur http://localhost:8010. La collecte initiale se lance au
+démarrage ; la base SQLite locale (`data/`) peut être supprimée sans risque.
 
 ## Où va quoi
 
@@ -47,16 +48,14 @@ démarrage ; la base Deno KV locale peut être supprimée sans risque.
 | Corriger l'attribution des thèmes    | `THEMES` et `THEME_ALIASES`, même fichier |
 | Corriger le parsing d'un flux        | `collector/parser.ts`, `collector/rss.ts` |
 | Modifier la recherche ou les filtres | `lib/search.ts`, `lib/feed.ts`            |
-| Modifier l'API                       | `routes/api/[...path].ts`                 |
-| Modifier l'interface                 | `routes/`, `islands/`, `components/`      |
+| Modifier l'API                       | `server.ts`                               |
+| Modifier l'interface                 | `ui/`, `static/js/`                       |
 | Modifier l'apparence                 | `static/`                                 |
 
 ## Avant d'ouvrir une pull request
 
 ```sh
-deno task check     # deno fmt --check, deno lint, deno check
-deno task collect   # si vous avez touché au collecteur ou aux sources
-deno task build
+bun run collect     # si vous avez touché au collecteur ou aux sources
 ```
 
 Puis :
@@ -75,3 +74,4 @@ En contribuant, vous acceptez que votre code soit distribué sous la
 
 Pas le temps de contribuer ? Vous pouvez aussi soutenir CNRS//FLUX sur
 [ko-fi.com/simon256px](https://ko-fi.com/simon256px).
+
