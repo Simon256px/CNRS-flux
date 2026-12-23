@@ -1,4 +1,3 @@
-// deno-lint-ignore-file -- script navigateur (window, DOM)
 // Titre « CNRS // FLUX » en particules interactives :
 // - Survol : souffle sur les particules
 // - 1er clic : anneau d'accélérateur de particules (synchrotron) qui grandit depuis le clic, deux faisceaux

@@ -1,4 +1,3 @@
-// deno-lint-ignore-file -- script navigateur (window, DOM)
 // Commun à toutes les pages : fond animé, horloge (heure française), en-tête, retour en haut, titre en particules (accueil).
 import { createFlowField } from "./flow-field.js";
 

@@ -3,9 +3,9 @@
   "configurations": [
     {
       "name": "cnrs-flux",
-      "runtimeExecutable": "deno",
-      "runtimeArgs": ["task", "dev"],
-      "port": 8000
+      "runtimeExecutable": "bun",
+      "runtimeArgs": ["run", "dev"],
+      "port": 8010
     }
   ]
 }

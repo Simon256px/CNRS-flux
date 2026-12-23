@@ -1,4 +1,3 @@
-// deno-lint-ignore-file -- script navigateur (window, DOM)
 // Fond animé « champ scientifique » pour CNRS // FLUX — instrument de laboratoire sur #0A0A0C :
 // ondes harmoniques ultra-fines, lignes de champ dipolaires, repères de coordonnées de précision,
 // et rares impulsions (cyan #38BDF8, bleu ardoise, pics corail #D84122) qui voyagent le long des lignes.

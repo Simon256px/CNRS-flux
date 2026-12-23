@@ -44,7 +44,7 @@ export interface Source {
   enabled: boolean;
 }
 
-/** Article normalisé, tel que stocké dans Deno KV. */
+/** Article normalisé, tel que stocké dans SQLite. */
 export interface Article {
   id: string; // hash stable (guid ou lien)
   sourceId: string;
