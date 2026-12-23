@@ -6,16 +6,30 @@ import {
   pad,
   type SourceRef,
 } from "../lib/display.ts";
+import type { Lang } from "./render.tsx";
+
+const KIND_LABEL_EN: Record<string, string> = {
+  national: "National",
+  journal: "Journal",
+  institut: "Institute",
+  delegation: "Delegation",
+  laboratoire: "Laboratory",
+};
 
 export interface ArticleCardProps {
   article: Article;
   source?: SourceRef;
   index: number;
+  lang?: Lang;
 }
 
-export function ArticleCard({ article, source, index }: ArticleCardProps) {
+export function ArticleCard({ article, source, index, lang = "fr" }: ArticleCardProps) {
+  const isEn = lang === "en";
   const accent = source ? KIND_ACCENT[source.kind] : "var(--accent)";
   const tags = article.themes.slice(0, 3);
+  const kindText = source
+    ? (isEn ? (KIND_LABEL_EN[source.kind] ?? KIND_LABEL[source.kind]) : KIND_LABEL[source.kind])
+    : (isEn ? "feed" : "flux");
 
   return (
     <a
@@ -43,9 +57,9 @@ export function ArticleCard({ article, source, index }: ArticleCardProps) {
         )
         : (
           <div class="thumb notext">
-            <span class="idx">N°{pad(index + 1)}</span>
+            <span class="idx">{isEn ? "#" : "N°"}{pad(index + 1)}</span>
             <span class="lbl">
-              {source ? KIND_LABEL[source.kind] : "flux"} / signal texte
+              {kindText} / {isEn ? "text signal" : "signal texte"}
             </span>
           </div>
         )}
@@ -59,7 +73,7 @@ export function ArticleCard({ article, source, index }: ArticleCardProps) {
         <span class="tags">
           {tags.map((t) => <span key={t} class="tag">{t}</span>)}
         </span>
-        <span class="go">LIRE ↗</span>
+        <span class="go">{isEn ? "READ ↗" : "LIRE ↗"}</span>
       </div>
     </a>
   );

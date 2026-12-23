@@ -1228,3 +1228,29 @@ a:hover {
     padding: 24px 18px;
   }
 }
+
+
+/* ---- Language switch (FR / EN) ---------------------------- */
+
+.lang-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+}
+.lang-switch a {
+  color: var(--ink-muted);
+  padding: 4px 0;
+  border-bottom: 1.5px solid transparent;
+}
+.lang-switch a:hover { color: var(--ink); }
+.lang-switch a.active {
+  color: var(--ink);
+  border-bottom-color: var(--accent);
+}
+.lang-switch .lang-sep {
+  color: var(--ink-muted);
+  opacity: 0.45;
+}

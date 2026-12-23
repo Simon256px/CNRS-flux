@@ -4,6 +4,7 @@ const dataEl = document.getElementById("explorer-data");
 if (root && dataEl) {
   const boot = JSON.parse(dataEl.textContent || "{}");
   const PAGE_SIZE = boot.pageSize || 24;
+  const IS_EN = boot.lang === "en";
   const sourceById = new Map((boot.sources || []).map((s) => [s.id, s]));
 
   const KIND_ACCENT = {
@@ -13,13 +14,9 @@ if (root && dataEl) {
     delegation: "#D84122",
     laboratoire: "#F2AE9E",
   };
-  const KIND_LABEL = {
-    national: "National",
-    journal: "Journal",
-    institut: "Institut",
-    delegation: "Délégation",
-    laboratoire: "Laboratoire",
-  };
+  const KIND_LABEL = IS_EN
+    ? { national: "National", journal: "Journal", institut: "Institute", delegation: "Delegation", laboratoire: "Laboratory" }
+    : { national: "National", journal: "Journal", institut: "Institut", delegation: "Délégation", laboratoire: "Laboratoire" };
   const DATE_FMT = new Intl.DateTimeFormat("fr-FR", {
     day: "2-digit",
     month: "short",
@@ -97,10 +94,10 @@ if (root && dataEl) {
       thumb.className = "thumb notext";
       const idx = document.createElement("span");
       idx.className = "idx";
-      idx.textContent = "N°" + pad(index + 1);
+      idx.textContent = (IS_EN ? "#" : "N°") + pad(index + 1);
       const lbl = document.createElement("span");
       lbl.className = "lbl";
-      lbl.textContent = (src ? KIND_LABEL[src.kind] : "flux") + " / signal texte";
+      lbl.textContent = (src ? KIND_LABEL[src.kind] : (IS_EN ? "feed" : "flux")) + (IS_EN ? " / text signal" : " / signal texte");
       thumb.append(idx, lbl);
       a.append(thumb);
     }
@@ -129,7 +126,7 @@ if (root && dataEl) {
     }
     const go = document.createElement("span");
     go.className = "go";
-    go.textContent = "LIRE ↗";
+    go.textContent = IS_EN ? "READ ↗" : "LIRE ↗";
     foot.append(tags, go);
     a.append(foot);
 
@@ -150,14 +147,14 @@ if (root && dataEl) {
     statusEl.append(
       n,
       document.createTextNode(
-        " ) — résultat" + (state.total > 1 ? "s" : "") + (state.loading ? " — interrogation" : ""),
+        " ) — " + (IS_EN ? "result" : "résultat") + (state.total > 1 ? "s" : "") + (state.loading ? (IS_EN ? " — querying" : " — interrogation") : ""),
       ),
     );
     const cur = document.createElement("span");
     cur.className = "cursor";
     statusEl.append(cur);
 
-    sortEl.textContent = "tri : " + (state.q ? "pertinence" : "date ↓");
+    sortEl.textContent = (IS_EN ? "sort: " : "tri : ") + (state.q ? (IS_EN ? "relevance" : "pertinence") : "date ↓");
 
     emptyEl.hidden = state.loaded > 0 || state.loading;
     gridEl.hidden = state.loaded === 0 && !state.loading;
@@ -166,8 +163,8 @@ if (root && dataEl) {
       moreBtn.hidden = false;
       moreBtn.disabled = state.loading;
       moreBtn.textContent = state.loading
-        ? "▚ chargement…"
-        : "▾ charger " + Math.min(PAGE_SIZE, state.total - state.loaded) + " de plus — " + pad(state.loaded) + "/" + pad(state.total);
+        ? (IS_EN ? "▚ loading…" : "▚ chargement…")
+        : (IS_EN ? "▾ load " : "▾ charger ") + Math.min(PAGE_SIZE, state.total - state.loaded) + (IS_EN ? " more — " : " de plus — ") + pad(state.loaded) + "/" + pad(state.total);
     } else {
       moreBtn.hidden = true;
     }

@@ -1,7 +1,8 @@
 /**
  * Serveur HTTP CNRS//FLUX sous Bun 1.5 + Hono + bun:sqlite + Bun.cron.
  */
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
+import { getCookie, setCookie } from "hono/cookie";
 import { serveStatic } from "hono/bun";
 import { closeDb, getDb, listFeedMeta } from "./lib/db.ts";
 import {
@@ -15,9 +16,23 @@ import { ACTIVE_SOURCES, ORGANIZATIONS } from "./collector/sources.ts";
 import { collectAll } from "./collector/rss.ts";
 import { CRON_SCHEDULE, registerCron } from "./collector/cron.ts";
 import type { SourceKind } from "./lib/types.ts";
-import { renderHomePage, renderSourcesPage } from "./ui/render.tsx";
+import { renderHomePage, renderSourcesPage, type Lang } from "./ui/render.tsx";
 
 const app = new Hono();
+
+function resolveLang(c: Context, forced?: Lang): Lang {
+  if (forced) {
+    setCookie(c, "lang", forced, { path: "/", maxAge: 31536000, sameSite: "Lax" });
+    return forced;
+  }
+  const q = c.req.query("lang");
+  if (q === "en" || q === "fr") {
+    setCookie(c, "lang", q, { path: "/", maxAge: 31536000, sameSite: "Lax" });
+    return q;
+  }
+  const ck = getCookie(c, "lang");
+  return ck === "en" ? "en" : "fr";
+}
 
 app.use("/fonts/*", async (c, next) => {
   await next();
@@ -25,20 +40,28 @@ app.use("/fonts/*", async (c, next) => {
 });
 app.use("*", serveStatic({ root: "./static" }));
 
-app.get("/", (c) => {
+function handleHome(c: Context, forcedLang?: Lang) {
+  const lang = resolveLang(c, forcedLang);
   const initial = queryArticles({ limit: 24 });
   const metas = activeFeedMeta();
   const lastFetchAt = Math.max(0, ...metas.map((m) => m.lastFetchAt));
   const errors = metas.filter((m) => m.lastStatus === "error").length;
-  return c.html(renderHomePage({ initial, lastFetchAt, errors }));
-});
+  return c.html(renderHomePage({ initial, lastFetchAt, errors, lang }));
+}
 
-app.get("/sources", (c) => {
+function handleSources(c: Context, forcedLang?: Lang) {
+  const lang = resolveLang(c, forcedLang);
   const metaList = listFeedMeta();
   const counts = countBySource();
   const metas = new Map(metaList.map((m) => [m.sourceId, m]));
-  return c.html(renderSourcesPage({ metas, counts }));
-});
+  return c.html(renderSourcesPage({ metas, counts, lang }));
+}
+
+app.get("/", (c) => handleHome(c));
+app.get("/en", (c) => handleHome(c, "en"));
+app.get("/en/", (c) => handleHome(c, "en"));
+app.get("/sources", (c) => handleSources(c));
+app.get("/en/sources", (c) => handleSources(c, "en"));
 
 const api = new Hono().basePath("/api");
 
