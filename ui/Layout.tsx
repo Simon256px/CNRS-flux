@@ -120,7 +120,7 @@ export function Layout({
               </a>
             </span>
             <span class="clock">
-              FR — <span class="js-clock">··:··:··</span>
+              PARIS — <span class="js-clock">··:··:··</span>
             </span>
           </div>
         </header>

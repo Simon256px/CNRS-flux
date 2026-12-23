@@ -327,6 +327,13 @@ a:hover {
   font-variant-numeric: tabular-nums;
 }
 
+/* Sélecteur de langue et horloge : un filet les sépare, pour qu'ils ne se lisent jamais collés. */
+.site-header .lang-switch + .clock {
+  padding-left: 16px;
+  border-left: 1px solid var(--line);
+  line-height: 1.6;
+}
+
 /* ---- Footer ----------------------------------------------- */
 
 .site-footer {
