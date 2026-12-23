@@ -7,11 +7,11 @@ import type { SourceKind } from "./types.ts";
 
 /** Couleur d'accent par type de source (pip des badges). */
 export const KIND_ACCENT: Record<SourceKind, string> = {
-  national: "#ffffff",
-  journal: "#7adfff",
-  institut: "#63f78b",
-  delegation: "#e3f56d",
-  laboratoire: "#c9a7ff",
+  national: "#E9E9E4",
+  journal: "#38BDF8",
+  institut: "#A25788",
+  delegation: "#D84122",
+  laboratoire: "#F2AE9E",
 };
 
 export const KIND_LABEL: Record<SourceKind, string> = {

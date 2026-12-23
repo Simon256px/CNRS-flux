@@ -1,47 +1,45 @@
 /**
- * Lecture du fil d'actualités : agrège Deno KV et le registre des sources,
- * applique les filtres (organisme, type, source, région, thème, recherche)
- * et pagine le résultat. Un petit cache mémoire évite de relire KV à chaque
- * requête.
+ * Requêtes métier sur le fil d'actualités : filtrage par facettes,
+ * recherche textuelle et pagination. Utilisé à la fois par l'API HTTP
+ * (Hono) et par le rendu serveur (SSR).
  */
-import type {
-  Article,
-  ArticlePage,
-  ArticleQuery,
-  FeedMeta,
-  Source,
-} from "./types.ts";
-import { listArticles, listFeedMeta } from "./kv.ts";
 import { ACTIVE_SOURCES, getSource } from "../collector/sources.ts";
+import {
+  countArticles,
+  countBySourceDb,
+  listArticles,
+  listFeedMeta,
+} from "./db.ts";
 import { searchArticles } from "./search.ts";
+import type { Article, ArticlePage, ArticleQuery, FeedMeta, Source } from "./types.ts";
 
-const CACHE_TTL_MS = 30_000;
-let cache: { at: number; articles: Article[] } | undefined;
+const CACHE_TTL_MS = 60_000;
+let cache: { articles: Article[]; at: number } | null = null;
 
-/** Invalide le cache (appelé après chaque collecte). */
+/** Invalide le cache après une collecte. */
 export function invalidateFeedCache(): void {
-  cache = undefined;
+  cache = null;
 }
 
-// Le registre fait foi : les articles d'une source retirée ou désactivée
-// restent en KV mais ne sont plus servis.
-const ACTIVE_IDS = new Set(ACTIVE_SOURCES.map((s) => s.id));
-
-/** État de collecte des seules sources actives (même règle). */
-export async function activeFeedMeta(): Promise<FeedMeta[]> {
-  return (await listFeedMeta()).filter((m) => ACTIVE_IDS.has(m.sourceId));
-}
-
-async function allArticles(): Promise<Article[]> {
-  if (cache && Date.now() - cache.at < CACHE_TTL_MS) return cache.articles;
-  const articles = (await listArticles()).filter((a) =>
-    ACTIVE_IDS.has(a.sourceId)
-  );
-  cache = { at: Date.now(), articles };
+function allArticles(): Article[] {
+  const now = Date.now();
+  if (cache && now - cache.at < CACHE_TTL_MS) return cache.articles;
+  const articles = listArticles();
+  cache = { articles, at: now };
   return articles;
 }
 
-function matchesSource(source: Source | undefined, query: ArticleQuery) {
+const ACTIVE_SOURCE_IDS = new Set(ACTIVE_SOURCES.map((s) => s.id));
+
+/** Métadonnées des seules sources actives (ignore les sources retirées). */
+export function activeFeedMeta(): FeedMeta[] {
+  return listFeedMeta().filter((m) => ACTIVE_SOURCE_IDS.has(m.sourceId));
+}
+
+function matchesSource(
+  source: Source | undefined,
+  query: ArticleQuery,
+): boolean {
   if (!source) return false;
   if (query.org && source.org !== query.org) return false;
   if (query.kind && source.kind !== query.kind) return false;
@@ -51,11 +49,11 @@ function matchesSource(source: Source | undefined, query: ArticleQuery) {
 }
 
 /** Applique filtres + recherche + pagination. */
-export async function queryArticles(query: ArticleQuery): Promise<ArticlePage> {
+export function queryArticles(query: ArticleQuery): ArticlePage {
   const limit = Math.min(Math.max(query.limit ?? 24, 1), 100);
   const offset = Math.max(query.offset ?? 0, 0);
 
-  let articles = await allArticles();
+  let articles = allArticles();
 
   if (query.org || query.kind || query.source || query.region) {
     articles = articles.filter((a) =>
@@ -77,21 +75,12 @@ export async function queryArticles(query: ArticleQuery): Promise<ArticlePage> {
   };
 }
 
-/**
- * Comptages réels depuis KV (source de vérité). Les compteurs de
- * `feed_meta` peuvent sous-compter si un isolate est recyclé en pleine
- * collecte ; on ne s'en sert que pour le journal de collecte.
- */
-export async function countBySource(): Promise<Map<string, number>> {
-  const counts = new Map<string, number>();
-  for (const article of await allArticles()) {
-    counts.set(article.sourceId, (counts.get(article.sourceId) ?? 0) + 1);
-  }
-  return counts;
+export function countBySource(): Map<string, number> {
+  return countBySourceDb();
 }
 
-export async function countAll(): Promise<number> {
-  return (await allArticles()).length;
+export function countAll(): number {
+  return countArticles();
 }
 
 /** Valeurs de facettes pour construire les filtres de l'UI. */

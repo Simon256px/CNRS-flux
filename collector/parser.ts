@@ -1,8 +1,16 @@
 /**
  * Parsing des flux RSS 2.0 / Atom vers un format intermédiaire neutre.
- * S'appuie sur @libs/xml (JSR) : attributs préfixés "@", texte sous "#text".
+ * S'appuie sur fast-xml-parser : attributs préfixés "@", texte sous "#text".
  */
-import { parse } from "@libs/xml";
+import { XMLParser } from "fast-xml-parser";
+
+const xmlParser = new XMLParser({
+  ignoreAttributes: false,
+  attributeNamePrefix: "@",
+  textNodeName: "#text",
+  parseTagValue: false,
+  trimValues: true,
+});
 
 export interface ParsedItem {
   title: string;
@@ -14,10 +22,9 @@ export interface ParsedItem {
   publishedAt?: number;
 }
 
-// deno-lint-ignore no-explicit-any
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type XmlNode = any;
 
-/** Extrait le texte d'un nœud (@libs/xml renvoie string, nombre ou {#text}). */
 function textOf(node: XmlNode): string {
   if (node === null || node === undefined) return "";
   if (typeof node === "string") return node.trim();
@@ -41,7 +48,6 @@ function parseDate(raw: string): number | undefined {
   return Number.isNaN(ts) ? undefined : ts;
 }
 
-/** Catégories : éléments multiples et/ou valeurs "A, B" séparées par virgule. */
 function parseCategories(node: XmlNode): string[] {
   const cats = asArray(node)
     .flatMap((c) => textOf(c).split(","))
@@ -50,7 +56,6 @@ function parseCategories(node: XmlNode): string[] {
   return [...new Set(cats)];
 }
 
-/** Première image trouvée : enclosure, media:content ou <img> du descriptif. */
 function findImage(item: XmlNode, descriptionHtml: string): string | undefined {
   for (const enc of asArray(item.enclosure)) {
     const type = String(enc?.["@type"] ?? "");
@@ -79,7 +84,6 @@ function fromRssItem(item: XmlNode): ParsedItem {
 }
 
 function fromAtomEntry(entry: XmlNode): ParsedItem {
-  // Atom : <link href="…"/> (souvent multiple, rel="alternate" prioritaire).
   const links = asArray(entry.link);
   const alternate = links.find((l) =>
     (l?.["@rel"] ?? "alternate") === "alternate"
@@ -98,9 +102,8 @@ function fromAtomEntry(entry: XmlNode): ParsedItem {
   };
 }
 
-/** Parse un document RSS 2.0 ou Atom ; jette si le format est inconnu. */
 export function parseFeed(xml: string): ParsedItem[] {
-  const doc: XmlNode = parse(xml);
+  const doc: XmlNode = xmlParser.parse(xml);
   if (doc.rss?.channel) {
     return asArray(doc.rss.channel.item).map(fromRssItem);
   }
@@ -110,7 +113,6 @@ export function parseFeed(xml: string): ParsedItem[] {
   throw new Error("Format de flux non reconnu (ni RSS 2.0 ni Atom)");
 }
 
-/** Nettoie un fragment HTML : balises supprimées, entités décodées. */
 export function stripHtml(html: string, maxLength = 400): string {
   const text = html
     .replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, " ")

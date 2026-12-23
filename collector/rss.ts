@@ -1,6 +1,6 @@
 /**
  * Collecte des flux : téléchargement (GET conditionnel ETag/Last-Modified),
- * parsing, normalisation en Article et insertion dédupliquée dans Deno KV.
+ * parsing, normalisation en Article et insertion dédupliquée dans SQLite (bun:sqlite).
  */
 import type { Article, CollectResult, FeedMeta, Source } from "../lib/types.ts";
 import {
@@ -8,7 +8,7 @@ import {
   knownArticleIds,
   saveArticle,
   setFeedMeta,
-} from "../lib/kv.ts";
+} from "../lib/db.ts";
 import { invalidateFeedCache } from "../lib/feed.ts";
 import { ACTIVE_SOURCES, themeFromCategory } from "./sources.ts";
 import { parseFeed, stripHtml } from "./parser.ts";
@@ -17,7 +17,7 @@ import type { ParsedItem } from "./parser.ts";
 const FETCH_TIMEOUT_MS = 20_000;
 const CONCURRENCY = 6;
 const USER_AGENT =
-  "CNRS-flux/1.0 (+agrégateur d'actualités scientifiques ; Deno)";
+  "CNRS-flux/2.0 (+agrégateur d'actualités scientifiques ; Bun)";
 
 /** Identifiant stable : SHA-256 (tronqué) du guid ou du lien. */
 async function articleId(item: ParsedItem): Promise<string> {

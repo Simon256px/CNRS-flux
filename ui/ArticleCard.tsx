@@ -1,7 +1,3 @@
-/**
- * Carte article. Utilisée côté serveur (SSR initial) et dans l'island
- * NewsExplorer — ne dépend que de données sérialisables.
- */
 import type { Article } from "../lib/types.ts";
 import {
   formatDate,
@@ -18,7 +14,7 @@ export interface ArticleCardProps {
 }
 
 export function ArticleCard({ article, source, index }: ArticleCardProps) {
-  const accent = source ? KIND_ACCENT[source.kind] : "var(--green)";
+  const accent = source ? KIND_ACCENT[source.kind] : "var(--accent)";
   const tags = article.themes.slice(0, 3);
 
   return (
@@ -29,15 +25,12 @@ export function ArticleCard({ article, source, index }: ArticleCardProps) {
       rel="noopener noreferrer"
       title={article.title}
     >
-      <span class="corner tl">+</span>
-      <span class="corner br">+</span>
-
       <div class="card-head">
-        <span class="badge" style={`--accent: ${accent}`}>
+        <span class="badge" style={"--accent: " + accent}>
           <span class="pip" />
           {source?.shortName ?? article.sourceId}
         </span>
-        <time dateTime={new Date(article.publishedAt).toISOString()}>
+        <time datetime={new Date(article.publishedAt).toISOString()}>
           {formatDate(article.publishedAt)}
         </time>
       </div>
